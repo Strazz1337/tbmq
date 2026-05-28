@@ -28,6 +28,7 @@ import org.thingsboard.mqtt.broker.actors.client.messages.SessionInitMsg;
 import org.thingsboard.mqtt.broker.actors.client.messages.mqtt.EnhancedAuthMsg;
 import org.thingsboard.mqtt.broker.actors.client.messages.mqtt.MqttAuthMsg;
 import org.thingsboard.mqtt.broker.actors.client.messages.mqtt.MqttDisconnectMsg;
+import org.thingsboard.mqtt.broker.actors.client.service.channel.ChannelBackpressureManager;
 import org.thingsboard.mqtt.broker.actors.client.service.disconnect.DisconnectService;
 import org.thingsboard.mqtt.broker.actors.client.state.ClientActorState;
 import org.thingsboard.mqtt.broker.actors.client.state.SessionState;
@@ -81,6 +82,7 @@ public class ActorProcessorImpl implements ActorProcessor {
     private final UnauthorizedClientManager unauthorizedClientManager;
     private final BlockedClientService blockedClientService;
     private final AuthorizationRoutingService authorizationRoutingService;
+    private final ChannelBackpressureManager channelBackpressureManager;
 
     @Override
     public void onInit(ClientActorState state, SessionInitMsg sessionInitMsg) {
@@ -264,6 +266,7 @@ public class ActorProcessorImpl implements ActorProcessor {
     private void disconnectCurrentSession(ClientActorState state, ClientSessionCtx sessionCtx) {
         log.debug("[{}] Session was in {} state while Actor received INIT message, prev sessionId - {}, new sessionId - {}.",
                 state.getClientId(), state.getCurrentSessionState(), state.getCurrentSessionId(), sessionCtx.getSessionId());
+        channelBackpressureManager.onSessionDisconnect(state);
         state.updateSessionState(SessionState.DISCONNECTING);
         DisconnectReason reason = new DisconnectReason(DisconnectReasonType.ON_CONFLICTING_SESSIONS);
         disconnect(state, newDisconnectMsg(state.getCurrentSessionId(), reason));
@@ -322,6 +325,7 @@ public class ActorProcessorImpl implements ActorProcessor {
             return;
         }
 
+        channelBackpressureManager.onSessionDisconnect(state);
         state.updateSessionState(SessionState.DISCONNECTING);
         disconnect(state, disconnectMsg);
         state.updateSessionState(SessionState.DISCONNECTED);

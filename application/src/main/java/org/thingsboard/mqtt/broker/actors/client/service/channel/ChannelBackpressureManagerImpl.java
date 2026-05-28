@@ -89,6 +89,15 @@ public class ChannelBackpressureManagerImpl implements ChannelBackpressureManage
         }
     }
 
+    @Override
+    public void onSessionDisconnect(ClientActorState state) {
+        if (!SessionState.CHANNEL_NON_WRITABLE.equals(state.getCurrentSessionState())) {
+            return;
+        }
+        log.info("[{}] Releasing non-writable counter on disconnect", state.getClientId());
+        nonWritableClientsCount.updateAndGet(current -> current == 0 ? 0 : current - 1);
+    }
+
     private ClientType getClientType(ClientActorState state) {
         return state.getCurrentSessionCtx().getClientType();
     }

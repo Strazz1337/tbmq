@@ -213,6 +213,36 @@ public class ChannelBackpressureManagerImplTest {
         assertThatCounterIs(0);
     }
 
+    @Test
+    public void givenNonWritableState_whenOnSessionDisconnect_thenCounterIsDecremented() {
+        when(state.getCurrentSessionState()).thenReturn(SessionState.CONNECTED);
+        channelBackpressureManager.onChannelNonWritable(state);
+        assertThatCounterIs(1);
+
+        when(state.getCurrentSessionState()).thenReturn(SessionState.CHANNEL_NON_WRITABLE);
+        channelBackpressureManager.onSessionDisconnect(state);
+
+        assertThatCounterIs(0);
+    }
+
+    @Test
+    public void givenConnectedState_whenOnSessionDisconnect_thenCounterUnchanged() {
+        when(state.getCurrentSessionState()).thenReturn(SessionState.CONNECTED);
+
+        channelBackpressureManager.onSessionDisconnect(state);
+
+        assertThatCounterIs(0);
+    }
+
+    @Test
+    public void givenCounterAlreadyZero_whenOnSessionDisconnect_thenCounterStaysZero() {
+        when(state.getCurrentSessionState()).thenReturn(SessionState.CHANNEL_NON_WRITABLE);
+
+        channelBackpressureManager.onSessionDisconnect(state);
+
+        assertThatCounterIs(0);
+    }
+
     private void assertThatCounterIs(int expected) {
         assertThat(channelBackpressureManager.getNonWritableClientsCount().get()).isEqualTo(expected);
     }

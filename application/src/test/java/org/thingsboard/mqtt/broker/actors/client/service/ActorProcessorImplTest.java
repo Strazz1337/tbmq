@@ -32,6 +32,7 @@ import org.thingsboard.mqtt.broker.actors.client.messages.SessionInitMsg;
 import org.thingsboard.mqtt.broker.actors.client.messages.mqtt.MqttAuthMsg;
 import org.thingsboard.mqtt.broker.actors.client.messages.mqtt.MqttConnectMsg;
 import org.thingsboard.mqtt.broker.actors.client.messages.mqtt.MqttDisconnectMsg;
+import org.thingsboard.mqtt.broker.actors.client.service.channel.ChannelBackpressureManager;
 import org.thingsboard.mqtt.broker.actors.client.service.disconnect.DisconnectService;
 import org.thingsboard.mqtt.broker.actors.client.state.ClientActorState;
 import org.thingsboard.mqtt.broker.actors.client.state.DefaultClientActorState;
@@ -100,6 +101,7 @@ public class ActorProcessorImplTest {
     UnauthorizedClientManager unauthorizedClientManager;
     BlockedClientService blockedClientService;
     AuthorizationRoutingService authorizationRoutingService;
+    ChannelBackpressureManager channelBackpressureManager;
 
     ClientActorState clientActorState;
 
@@ -112,8 +114,10 @@ public class ActorProcessorImplTest {
         unauthorizedClientManager = mock(UnauthorizedClientManager.class);
         authorizationRoutingService = mock(AuthorizationRoutingService.class);
         blockedClientService = mock(BlockedClientService.class);
+        channelBackpressureManager = mock(ChannelBackpressureManager.class);
         actorProcessor = spy(new ActorProcessorImpl(disconnectService, enhancedAuthenticationService,
-                mqttMessageGenerator, clientMqttActorManager, unauthorizedClientManager, blockedClientService, authorizationRoutingService));
+                mqttMessageGenerator, clientMqttActorManager, unauthorizedClientManager, blockedClientService,
+                authorizationRoutingService, channelBackpressureManager));
         clientActorState = new DefaultClientActorState(CLIENT_ID, false, 0);
     }
 
@@ -126,6 +130,19 @@ public class ActorProcessorImplTest {
 
         assertEquals(SessionState.DISCONNECTED, clientActorState.getCurrentSessionState());
         verify(disconnectService, times(1)).disconnect(any(), any());
+        verify(channelBackpressureManager, times(1)).onSessionDisconnect(clientActorState);
+    }
+
+    @Test
+    public void givenNonWritableSession_whenOnDisconnect_thenBackpressureManagerNotified() {
+        updateSessionState(SessionState.CHANNEL_NON_WRITABLE);
+
+        doNothing().when(disconnectService).disconnect(any(), any());
+        actorProcessor.onDisconnect(clientActorState, getDisconnectMsg());
+
+        assertEquals(SessionState.DISCONNECTED, clientActorState.getCurrentSessionState());
+        verify(channelBackpressureManager, times(1)).onSessionDisconnect(clientActorState);
+        verify(disconnectService, times(1)).disconnect(any(), any());
     }
 
     @Test
@@ -136,6 +153,7 @@ public class ActorProcessorImplTest {
 
         assertEquals(SessionState.DISCONNECTED, clientActorState.getCurrentSessionState());
         verify(disconnectService, never()).disconnect(any(), any());
+        verify(channelBackpressureManager, never()).onSessionDisconnect(any());
     }
 
     @Test
@@ -146,6 +164,7 @@ public class ActorProcessorImplTest {
 
         assertEquals(SessionState.DISCONNECTING, clientActorState.getCurrentSessionState());
         verify(disconnectService, never()).disconnect(any(), any());
+        verify(channelBackpressureManager, never()).onSessionDisconnect(any());
     }
 
     @Test

@@ -23,4 +23,6 @@ public interface ChannelBackpressureManager {
 
     void onChannelNonWritable(ClientActorState state);
 
+    void onSessionDisconnect(ClientActorState state);
+
 }
